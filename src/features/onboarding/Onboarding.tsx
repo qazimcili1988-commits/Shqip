@@ -43,7 +43,7 @@ export function Onboarding() {
             <div className="bg-indigo-600 p-4 rounded-3xl shadow-xl inline-block">
               <Languages className="w-12 h-12 text-white" />
             </div>
-            <h1 className="text-4xl font-bold text-gray-900 tracking-tight">Mirësevini në ShqipLingua</h1>
+            <h1 className="text-4xl font-bold text-gray-900 tracking-tight">Mirësevini në Shqip Mira</h1>
             <p className="text-lg text-gray-600 max-w-xs mx-auto">
               Master English and Albanian with our culturally authentic, offline experience.
             </p>
@@ -94,7 +94,7 @@ export function Onboarding() {
               onClick={() => setHasCompletedOnboarding(true)}
               className="mt-8 bg-black text-white font-semibold py-4 px-12 rounded-2xl transition-all shadow-lg active:scale-95"
             >
-              Hyni në ShqipLingua
+              Hyni në Shqip Mira
             </button>
           </motion.div>
         )}

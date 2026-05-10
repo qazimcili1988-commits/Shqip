@@ -1,6 +1,6 @@
 {
-  "name": "ShqipLingua - Mëso Anglisht & Shqip",
-  "short_name": "ShqipLingua",
+  "name": "Shqip Mira - Mëso Anglisht & Shqip",
+  "short_name": "Shqip Mira",
   "description": "Një aplikacion premium për mësimin e gjuhës Angleze dhe Shqipe. Spaced repetition, audio dhe kuize.",
   "start_url": "/",
   "display": "standalone",

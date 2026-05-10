@@ -329,7 +329,7 @@ export function SettingsView() {
 
   const startGenerating = async () => {
     try {
-      addLog(`👉 Duke filluar analizimin e databazës së ShqipLingua...`);
+      addLog(`👉 Duke filluar analizimin e databazës së Shqip Mira...`);
       const words = await db.words.toArray();
       const targetsList: any[] = [];
 
@@ -481,7 +481,7 @@ export function SettingsView() {
       addLog(`💾 Duke paketuar skedarin e plotë audio për ${totalExported} fjalë...`);
       
       const jsonString = JSON.stringify({
-        appName: 'ShqipLingua',
+        appName: 'Shqip Mira',
         version: '1.2.0',
         exportedAt: new Date().toISOString(),
         audioData: exportObject
@@ -514,8 +514,8 @@ export function SettingsView() {
         addLog(`📂 Duke lexuar skedarin tuaj të ngarkuar...`);
         const data = JSON.parse(e.target?.result as string);
         
-        if (data.appName !== 'ShqipLingua' || !data.audioData) {
-          showToast("Gabim: Skedari i ngarkuar nuk është një paketë e vlefshme zëri e ShqipLingua.", "error", "Importimi");
+        if (data.appName !== 'ShqipLingua' && data.appName !== 'Shqip Mira' || !data.audioData) {
+          showToast("Gabim: Skedari i ngarkuar nuk është një paketë e vlefshme zëri e Shqip Mira.", "error", "Importimi");
           addLog(`❌ Format i pavlefshëm audio.`);
           return;
         }
@@ -689,7 +689,7 @@ export function SettingsView() {
             </div>
             <div className="text-left">
               <h3 className="font-bold text-gray-900 text-sm">Instalo Aplikacionin</h3>
-              <p className="text-[10px] text-gray-400">Përdor ShqipLingua si aplikacion pajisjeje (PWA)</p>
+              <p className="text-[10px] text-gray-400">Përdor Shqip Mira si aplikacion pajisjeje (PWA)</p>
             </div>
           </div>
 
@@ -702,14 +702,14 @@ export function SettingsView() {
                   <span className="font-black text-xs">Pajisja juaj është e konfiguruar!</span>
                 </div>
                 <p className="text-[10px] text-emerald-700/90 leading-relaxed font-semibold">
-                  Mënyra PWA është aktive. ShqipLingua është i instaluar në pajisjen tuaj dhe po funksionon si aplikacion fillestar, duke ofruar shpejtësi maksimale dhe siguri offline.
+                  Mënyra PWA është aktive. Shqip Mira është i instaluar në pajisjen tuaj dhe po funksionon si aplikacion fillestar, duke ofruar shpejtësi maksimale dhe siguri offline.
                 </p>
               </div>
             ) : isInstallable ? (
               /* Ready to install block */
               <div className="space-y-3 text-left">
                 <p className="text-[10.5px] text-gray-650 leading-relaxed">
-                  Versioni juaj i shfletuesit e mbështet instalimin e plotë! Klikoni butonin më poshtë për ta shtuar ShqipLingua në ekranin tuaj fillestar (Home Screen) të celularit ose kompjuterit.
+                  Versioni juaj i shfletuesit e mbështet instalimin e plotë! Klikoni butonin më poshtë për ta shtuar Shqip Mira në ekranin tuaj fillestar (Home Screen) të celularit ose kompjuterit.
                 </p>
                 <button
                   type="button"
@@ -717,7 +717,7 @@ export function SettingsView() {
                   className="w-full py-3.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-2xl flex items-center justify-center gap-2 font-extrabold text-xs shadow-md shadow-indigo-100 transition-all cursor-pointer select-none active:scale-[0.98]"
                 >
                   <Smartphone className="w-4 h-4" />
-                  Instalo ShqipLingua 📥
+                  Instalo Shqip Mira 📥
                 </button>
               </div>
             ) : (
@@ -756,7 +756,7 @@ export function SettingsView() {
                 </div>
 
                 <p className="text-[9px] text-gray-400 leading-normal pl-2 border-l-2 border-indigo-200">
-                  Pas instalimit, ShqipLingua do të funksionojë pavarësisht shfletuesit, duke zënë më pak hapësirë dhe duke u nisur direkt nga ekrani juaj.
+                  Pas instalimit, Shqip Mira do të funksionojë pavarësisht shfletuesit, duke zënë më pak hapësirë dhe duke u nisur direkt nga ekrani juaj.
                 </p>
               </div>
             )}
@@ -1096,7 +1096,7 @@ export function SettingsView() {
               <Info className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="font-bold text-gray-900 text-sm">Rreth ShqipLingua</h3>
+              <h3 className="font-bold text-gray-900 text-sm">Rreth Shqip Mira</h3>
               <p className="text-[10px] text-gray-400">Detajet dhe karakteristikat e aplikacionit</p>
             </div>
           </div>
@@ -1126,7 +1126,7 @@ export function SettingsView() {
         {/* METADATA SHIELD */}
         <div className="flex items-center justify-center gap-2 text-gray-350 text-[10px] font-bold uppercase tracking-wider text-center py-4">
           <Globe className="w-3.5 h-3.5 text-gray-400" />
-          <span>ShqipLingua v1.1.0 • Mësimi Integrues 2026</span>
+          <span>Shqip Mira v1.1.0 • Mësimi Integrues 2026</span>
         </div>
 
       </div>

@@ -77,7 +77,7 @@ export function HomeDashboard({ onSelectCategory, onStartPractice }: HomeDashboa
       <div className="flex justify-between items-start">
         <div>
           <h2 className="text-sm font-bold text-gray-400 uppercase tracking-widest mb-1">Përshëndetje!</h2>
-          <h1 className="text-2xl font-bold text-gray-900 leading-tight">Mirësevini përsëri në ShqipLingua</h1>
+          <h1 className="text-2xl font-bold text-gray-900 leading-tight">Mirësevini përsëri në Shqip Mira</h1>
         </div>
         <div className="bg-orange-50 px-4 py-2 rounded-2xl flex items-center gap-2 border border-orange-100 shadow-sm shadow-orange-100">
           <Flame className="w-5 h-5 text-orange-500 fill-orange-500" />
