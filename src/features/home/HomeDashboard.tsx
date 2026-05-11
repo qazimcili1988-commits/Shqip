@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Search, Flame, Trophy, Play, ChevronRight, Volume2, Loader2, Bookmark, BookmarkCheck } from 'lucide-react';
+import { Search, Flame, Trophy, Play, ChevronRight, Volume2, Loader2, Bookmark, BookmarkCheck, Smartphone, X } from 'lucide-react';
 import { db, type Category, type Word } from '../../lib/db';
 import { useAppStore } from '../../store/useAppStore';
 import { speak } from '../../services/ttsService';
@@ -26,6 +26,49 @@ export function HomeDashboard({ onSelectCategory, onStartPractice }: HomeDashboa
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<Word[]>([]);
   const [isPlaying, setIsPlaying] = useState<string | null>(null);
+  
+  // PWA banner states
+  const [isInstallable, setIsInstallable] = useState(false);
+  const [showInstallBanner, setShowInstallBanner] = useState(true);
+
+  useEffect(() => {
+    // Check if running in standalone display-mode
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches || 
+                        (navigator as any).standalone === true;
+    
+    // Check if prompt is already stashed/available
+    if ((window as any).deferredInstallPrompt && !isStandalone) {
+      setIsInstallable(true);
+    }
+
+    const handlePwaInstallable = () => {
+      const standalone = window.matchMedia('(display-mode: standalone)').matches || 
+                         (navigator as any).standalone === true;
+      if (!standalone) {
+        setIsInstallable(true);
+      }
+    };
+
+    window.addEventListener('pwa-installable', handlePwaInstallable);
+
+    return () => {
+      window.removeEventListener('pwa-installable', handlePwaInstallable);
+    };
+  }, []);
+
+  const handleInstallApp = async () => {
+    const promptEvent = (window as any).deferredInstallPrompt;
+    if (!promptEvent) return;
+
+    // Trigger standard browser install prompt
+    promptEvent.prompt();
+    
+    const { outcome } = await promptEvent.userChoice;
+    console.log(`[PWA Home] User response to installation: ${outcome}`);
+
+    (window as any).deferredInstallPrompt = null;
+    setIsInstallable(false);
+  };
 
   useEffect(() => {
     const loadCategories = async () => {
@@ -84,6 +127,48 @@ export function HomeDashboard({ onSelectCategory, onStartPractice }: HomeDashboa
           <span className="font-bold text-orange-700">{streak}</span>
         </div>
       </div>
+
+      {/* PWA Install Banner */}
+      <AnimatePresence>
+        {isInstallable && showInstallBanner && (
+          <motion.div
+            initial={{ opacity: 0, height: 0, y: -10 }}
+            animate={{ opacity: 1, height: 'auto', y: 0 }}
+            exit={{ opacity: 0, height: 0, y: -10 }}
+            className="overflow-hidden"
+          >
+            <div className="bg-gradient-to-r from-indigo-50 to-purple-50 border border-indigo-100 p-5 rounded-[2rem] relative flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm shadow-indigo-100/50">
+              <div className="flex items-start gap-3.5 pr-4 md:pr-10">
+                <div className="bg-indigo-600/10 p-3 rounded-2xl text-indigo-600 shrink-0">
+                  <Smartphone className="w-5 h-5" />
+                </div>
+                <div className="space-y-1">
+                  <h4 className="font-bold text-gray-900 text-sm leading-tight">Instalo Shqip Mira si Aplikacion</h4>
+                  <p className="text-[10px] text-gray-500 leading-relaxed max-w-sm">
+                    Mësoni plotësisht offline me shpejtësi maksimale dhe pa vonesa shfletuesi direkt nga pajisja juaj.
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 w-full sm:w-auto shrink-0 justify-end">
+                <button
+                  type="button"
+                  onClick={handleInstallApp}
+                  className="bg-indigo-600 hover:bg-indigo-700 font-extrabold text-[11px] text-white px-5 py-2.5 rounded-2xl shadow-md shadow-indigo-100 transition-all select-none active:scale-[0.98] cursor-pointer"
+                >
+                  Instalo
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowInstallBanner(false)}
+                  className="p-2.5 hover:bg-gray-200/50 rounded-2xl text-gray-400 hover:text-gray-600 transition-colors cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Quick Practice Card */}
       <motion.div 

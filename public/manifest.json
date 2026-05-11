@@ -2,7 +2,7 @@
   "name": "Shqip Mira - Mëso Anglisht & Shqip",
   "short_name": "Shqip Mira",
   "description": "Një aplikacion premium për mësimin e gjuhës Angleze dhe Shqipe. Spaced repetition, audio dhe kuize.",
-  "start_url": "/",
+  "start_url": "./",
   "display": "standalone",
   "background_color": "#1e1b4b",
   "theme_color": "#4f46e5",
@@ -12,19 +12,19 @@
   "orientation": "portrait-primary",
   "icons": [
     {
-      "src": "/logo.svg",
+      "src": "logo.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
     },
     {
-      "src": "/logo.svg",
+      "src": "logo.svg",
       "sizes": "192x192",
       "type": "image/svg+xml",
       "purpose": "maskable"
     },
     {
-      "src": "/logo.svg",
+      "src": "logo.svg",
       "sizes": "512x512",
       "type": "image/svg+xml"
     }
