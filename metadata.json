@@ -2,5 +2,7 @@
   "name": "Shqip Mira",
   "description": "A premium, culturally authentic language learning app for English ↔ Albanian. Fully offline, featuring spaced repetition, high-fidelity audio, and beautiful interactions.",
   "requestFramePermissions": [],
-  "majorCapabilities": []
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }

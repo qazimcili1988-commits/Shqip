@@ -26,6 +26,8 @@ export interface Word {
   learned_status: number; // 0: new, 1: learning, 2: mastered
   last_practiced?: number; // timestamp
   next_review?: number; // timestamp for SRS
+  mistake_count?: number; // count of mistakes made in quizzes/flashcards/speed rush
+  last_mistake_date?: number; // timestamp of last mistake
 }
 
 export interface PracticeSession {
@@ -46,6 +48,9 @@ export class ShqipLinguaDB extends Dexie {
       categories: 'id, name_en, name_sq',
       words: 'id, category_id, english, albanian, is_favorite, learned_status, next_review',
       history: '++id, word_id, timestamp'
+    });
+    this.version(2).stores({
+      words: 'id, category_id, english, albanian, is_favorite, learned_status, next_review, mistake_count'
     });
   }
 }

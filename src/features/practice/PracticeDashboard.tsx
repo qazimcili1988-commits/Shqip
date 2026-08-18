@@ -18,25 +18,32 @@ import {
   Loader2,
   Timer,
   Gamepad2,
-  Trophy
+  Trophy,
+  AlertTriangle,
+  Bell,
+  BellRing
 } from 'lucide-react';
 import { db, type Word, type Category } from '../../lib/db';
 import { cn, showToast } from '../../lib/utils';
 import { speak, stop } from '../../services/ttsService';
 import { useAppStore } from '../../store/useAppStore';
+import { MistakesVault } from './MistakesVault';
+import { requestNotificationPermission, sendDueReviewNotification } from '../../services/notificationService';
 
 interface PracticeDashboardProps {
   onBackToHome?: () => void;
   onSelectCategory?: (category: Category) => void;
 }
 
-type PracticeMode = 'select' | 'quiz' | 'flashcards' | 'speed_rush';
+type PracticeMode = 'select' | 'quiz' | 'flashcards' | 'speed_rush' | 'mistakes_vault';
 
 export function PracticeDashboard({ onBackToHome, onSelectCategory }: PracticeDashboardProps) {
   const speedRushHighScore = useAppStore(state => state.speedRushHighScore);
+  const { notificationsEnabled, notificationTime } = useAppStore();
   const [categories, setCategories] = useState<Category[]>([]);
   const [totalWordsCount, setTotalWordsCount] = useState(0);
   const [dueWordsCount, setDueWordsCount] = useState(0);
+  const [weakWordsCount, setWeakWordsCount] = useState(0);
   const [mode, setMode] = useState<PracticeMode>('select');
   
   // Quiz specific states
@@ -87,6 +94,10 @@ export function PracticeDashboard({ onBackToHome, onSelectCategory }: PracticeDa
     const now = Date.now();
     const dueWords = await db.words.where('next_review').belowOrEqual(now).toArray();
     setDueWordsCount(dueWords.length);
+
+    const allWords = await db.words.toArray();
+    const weakList = allWords.filter(w => (w.mistake_count && w.mistake_count > 0));
+    setWeakWordsCount(weakList.length);
   };
 
   useEffect(() => {
@@ -106,6 +117,45 @@ export function PracticeDashboard({ onBackToHome, onSelectCategory }: PracticeDa
     } finally {
       setIsPlaying(null);
     }
+  };
+
+  // Launch custom flashcards drill from Mistakes Vault
+  const startCustomFlashcards = (words: Word[]) => {
+    if (words.length === 0) return;
+    const shuffled = [...words].sort(() => 0.5 - Math.random());
+    setFlashcardWords(shuffled);
+    setCurrentFlashIdx(0);
+    setIsFlipped(false);
+    setFlashcardsComplete(false);
+    setReviewAllMode(true);
+    setMode('flashcards');
+
+    if (speakTimerRef.current) clearTimeout(speakTimerRef.current);
+    speakTimerRef.current = setTimeout(() => {
+      handlePlayAudio(shuffled[0].english, 'en', `fc-en-${shuffled[0].id}`, shuffled[0].id, 'word');
+    }, 600);
+  };
+
+  // Launch custom quiz drill from Mistakes Vault
+  const startCustomQuiz = async (words: Word[]) => {
+    if (words.length < 4) {
+      showToast("Duhen të paktën 4 fjalë të vështira për kuiz. Përdorni Kartelat Kujtese!", "info", "Kuiz i Gabimeve");
+      return;
+    }
+    const shuffled = [...words].sort(() => 0.5 - Math.random());
+    const selected = shuffled.slice(0, Math.min(10, shuffled.length));
+
+    setQuizWords(selected);
+    setCurrentQuestionIdx(0);
+    setQuizScore(0);
+    setIsAnswerSubmitted(false);
+    setSelectedAnswerIdx(null);
+    setQuizHistory([]);
+    setQuizComplete(false);
+    setMode('quiz');
+
+    const allWords = await db.words.toArray();
+    generateOptions(selected[0], allWords);
   };
 
   // --- MULTIPLE CHOICE QUIZ LOGIC ---
@@ -204,24 +254,39 @@ export function PracticeDashboard({ onBackToHome, onSelectCategory }: PracticeDa
       timestamp: Date.now()
     });
 
-    // Update SRS algorithm in DB
+    // Update Daily Target, Streak & XP
+    useAppStore.getState().incrementDailyWords(1);
+    useAppStore.getState().updateStreak();
+    useAppStore.getState().addXp(isCorrect ? 10 : 2);
+
+    // Update SRS algorithm & Mistake tracking in DB
     const currentStatus = currentWord.learned_status || 0;
     let nextStatus = currentStatus;
     let intervalDays = 1;
 
+    let newMistakeCount = currentWord.mistake_count || 0;
+    let lastMistakeDate = currentWord.last_mistake_date;
+
     if (isCorrect) {
       nextStatus = Math.min(2, currentStatus + 1);
       intervalDays = nextStatus === 2 ? 7 : 3;
+      if (newMistakeCount > 0) {
+        newMistakeCount = Math.max(0, newMistakeCount - 1);
+      }
     } else {
       nextStatus = 0; // reset
       intervalDays = 1;
+      newMistakeCount += 1;
+      lastMistakeDate = Date.now();
     }
 
     const next_review = Date.now() + intervalDays * 24 * 60 * 60 * 1000;
     await db.words.update(currentWord.id, {
       learned_status: nextStatus,
       last_practiced: Date.now(),
-      next_review
+      next_review,
+      mistake_count: newMistakeCount,
+      last_mistake_date: lastMistakeDate
     });
 
     // Speak correct pronunciation on answer reveal
@@ -308,10 +373,15 @@ export function PracticeDashboard({ onBackToHome, onSelectCategory }: PracticeDa
     let nextStatus = currentWord.learned_status || 0;
     let intervalDays = 1;
 
+    let newMistakeCount = currentWord.mistake_count || 0;
+    let lastMistakeDate = currentWord.last_mistake_date;
+
     if (score === 'again') {
       success = 0;
       nextStatus = 0; // reset
       intervalDays = 1; // tomorrow
+      newMistakeCount += 1;
+      lastMistakeDate = Date.now();
     } else if (score === 'hard') {
       success = 1;
       nextStatus = Math.min(1, currentWord.learned_status || 0);
@@ -320,6 +390,9 @@ export function PracticeDashboard({ onBackToHome, onSelectCategory }: PracticeDa
       success = 1;
       nextStatus = Math.min(2, (currentWord.learned_status || 0) + 1);
       intervalDays = nextStatus === 2 ? 6 : 3; // 6 days if mastered, 3 days if learning
+      if (newMistakeCount > 0) {
+        newMistakeCount = Math.max(0, newMistakeCount - 1);
+      }
     }
 
     const next_review = Date.now() + intervalDays * 24 * 60 * 60 * 1000;
@@ -331,11 +404,18 @@ export function PracticeDashboard({ onBackToHome, onSelectCategory }: PracticeDa
       timestamp: Date.now()
     });
 
-    // Update Word Status
+    // Update Daily Target, Streak & XP
+    useAppStore.getState().incrementDailyWords(1);
+    useAppStore.getState().updateStreak();
+    useAppStore.getState().addXp(success === 1 ? 10 : 2);
+
+    // Update Word Status & Mistakes in DB
     await db.words.update(currentWord.id, {
       learned_status: nextStatus,
       last_practiced: Date.now(),
-      next_review
+      next_review,
+      mistake_count: newMistakeCount,
+      last_mistake_date: lastMistakeDate
     });
 
     // Go to next card
@@ -427,11 +507,24 @@ export function PracticeDashboard({ onBackToHome, onSelectCategory }: PracticeDa
       
       // Award +5 XP directly for each correct translation
       useAppStore.getState().addXp(5);
+
+      if (currentWord && currentWord.mistake_count && currentWord.mistake_count > 0) {
+        db.words.update(currentWord.id, {
+          mistake_count: Math.max(0, currentWord.mistake_count - 1)
+        }).catch(console.error);
+      }
     } else {
       setRushFeedback('wrong');
       setRushCombo(0);
       setRushWrongCount(prev => prev + 1);
       setRushTimeLeft(prev => Math.max(0, prev - 5)); // 5 seconds penalty for mistake
+
+      if (currentWord) {
+        db.words.update(currentWord.id, {
+          mistake_count: (currentWord.mistake_count || 0) + 1,
+          last_mistake_date: Date.now()
+        }).catch(console.error);
+      }
     }
     
     setTimeout(async () => {
@@ -668,6 +761,72 @@ export function PracticeDashboard({ onBackToHome, onSelectCategory }: PracticeDa
                   >
                     Fillo Kuizin
                     <ChevronRight className="w-4 h-4 animate-pulse" />
+                  </button>
+                </div>
+
+                {/* 4. Smart Mistakes Vault ("Fjalët e Vështira" / Mistake Bank) */}
+                <div className="bg-gradient-to-br from-rose-500/10 via-rose-500/5 to-amber-500/10 p-6 rounded-[2rem] border border-rose-100 shadow-sm space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="w-12 h-12 bg-rose-500 text-white rounded-2xl flex items-center justify-center shadow-md shadow-rose-200">
+                        <AlertTriangle className="w-6 h-6 text-white" />
+                      </div>
+                      <div>
+                        <h3 className="font-black text-gray-900 text-lg">Banka e Gabimeve 🎯</h3>
+                        <p className="text-xs text-gray-500 font-semibold leading-tight">Fjalët e Vështira me gabime</p>
+                      </div>
+                    </div>
+                    <div className={cn(
+                      "px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider",
+                      weakWordsCount > 0 ? "bg-rose-100 text-rose-700 animate-pulse" : "bg-emerald-100 text-emerald-700"
+                    )}>
+                      {weakWordsCount > 0 ? `${weakWordsCount} të Vështira` : 'E Pastër ✓'}
+                    </div>
+                  </div>
+
+                  <div className="text-xs text-gray-600 leading-relaxed font-semibold pl-1">
+                    {weakWordsCount > 0 
+                      ? `Keni ${weakWordsCount} fjalë të mbledhura automatikisht nga kuizet dhe kartelat që kërkojnë vëmendje. Stërvituni me to posaçërisht për t'i zotëruar!`
+                      : "Shkëlqyeshëm! Çdo fjalë që gaboni gjatë praktikës do të ruhet automatikisht këtu për stërvitje të synuar."}
+                  </div>
+
+                  <button 
+                    onClick={() => setMode('mistakes_vault')}
+                    className="w-full bg-rose-600 hover:bg-rose-700 text-white font-black py-4 rounded-2xl flex items-center justify-center gap-2 transition-all select-none cursor-pointer text-sm shadow-md"
+                  >
+                    <span>Hap Bankën e Gabimeve ({weakWordsCount})</span>
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+
+                {/* 5. Dynamic Push Notification / Study Time Widget */}
+                <div className="bg-white p-5 rounded-[2rem] border border-gray-100 shadow-sm flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <div className={cn(
+                      "w-10 h-10 rounded-xl flex items-center justify-center transition-colors",
+                      notificationsEnabled ? "bg-indigo-50 text-indigo-600" : "bg-gray-100 text-gray-400"
+                    )}>
+                      {notificationsEnabled ? <BellRing className="w-5 h-5" /> : <Bell className="w-5 h-5" />}
+                    </div>
+                    <div>
+                      <h4 className="font-extrabold text-gray-900 text-xs">Kujtesa Ditore SRS ({notificationTime || '20:00'})</h4>
+                      <p className="text-[10px] text-gray-400 font-medium">
+                        {notificationsEnabled ? 'Njoftimet inteligjente janë aktive' : 'Aktivizo kujtesën për fjalët e prapambetura'}
+                      </p>
+                    </div>
+                  </div>
+
+                  <button
+                    onClick={async () => {
+                      if (!notificationsEnabled) {
+                        await requestNotificationPermission();
+                      } else {
+                        await sendDueReviewNotification(true);
+                      }
+                    }}
+                    className="px-3.5 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-extrabold text-[11px] rounded-xl transition-all cursor-pointer select-none active:scale-95 shrink-0"
+                  >
+                    {notificationsEnabled ? 'Testo' : 'Aktivizo'}
                   </button>
                 </div>
 
@@ -1362,6 +1521,29 @@ export function PracticeDashboard({ onBackToHome, onSelectCategory }: PracticeDa
                   Kthehu prapa
                 </button>
               </div>
+            </motion.div>
+          )}
+
+          {/* --- MISTAKES VAULT (BANKA E GABIMEVE) --- */}
+          {mode === 'mistakes_vault' && (
+            <motion.div
+              key="mistakes-vault-screen"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
+            >
+              <MistakesVault
+                onBack={() => {
+                  setMode('select');
+                  loadStats();
+                }}
+                onStartDrillFlashcards={(words) => {
+                  startCustomFlashcards(words);
+                }}
+                onStartDrillQuiz={(words) => {
+                  startCustomQuiz(words);
+                }}
+              />
             </motion.div>
           )}
 

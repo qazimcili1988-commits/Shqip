@@ -24,15 +24,41 @@ import {
   WifiOff,
   Smartphone,
   Monitor,
-  Share2
+  Share2,
+  Target,
+  Plane,
+  Briefcase,
+  GraduationCap,
+  Globe2,
+  MessageCircle,
+  Clock,
+  Check,
+  Bell,
+  BellRing,
+  Brain
 } from 'lucide-react';
 import { db } from '../../lib/db';
 import { showToast } from '../../lib/utils';
-import { useAppStore } from '../../store/useAppStore';
+import { useAppStore, type LearningGoal } from '../../store/useAppStore';
 import { cacheAudioOnly } from '../../services/ttsService';
+import { requestNotificationPermission, sendDueReviewNotification } from '../../services/notificationService';
 
 export function SettingsView() {
-  const { streak, setHasCompletedOnboarding, setIsDataImported, preferOffline, setPreferOffline } = useAppStore();
+  const { 
+    streak, 
+    setHasCompletedOnboarding, 
+    setIsDataImported, 
+    preferOffline, 
+    setPreferOffline,
+    learningGoal,
+    setLearningGoal,
+    dailyTarget,
+    setDailyTarget,
+    notificationsEnabled,
+    setNotificationsEnabled,
+    notificationTime,
+    setNotificationTime
+  } = useAppStore();
   const [resetting, setResetting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -633,6 +659,180 @@ export function SettingsView() {
             {message}
           </motion.div>
         )}
+
+        {/* PERSONALIZED LEARNING PATH & GOALS */}
+        <div className="bg-white p-6 rounded-[2rem] border border-gray-100 shadow-sm space-y-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 bg-indigo-50 rounded-xl flex items-center justify-center text-indigo-600">
+              <Target className="w-5 h-5" />
+            </div>
+            <div className="text-left">
+              <h3 className="font-bold text-gray-900 text-sm">Plani & Qëllimi Mësimor</h3>
+              <p className="text-[10px] text-gray-400">Përshtatni objektivin tuaj dhe synimin ditor</p>
+            </div>
+          </div>
+
+          {/* Goal Selector */}
+          <div className="space-y-2 pt-1 text-left">
+            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Qëllimi Kryesor</span>
+            <div className="grid grid-cols-1 gap-2">
+              {[
+                { id: 'travel' as LearningGoal, label: 'Udhëtime & Pushime', icon: Plane, desc: 'Aeroporte, hotele & komunikim turistik' },
+                { id: 'work' as LearningGoal, label: 'Punë & Karrierë', icon: Briefcase, desc: 'Email-e zyrtare & terminologji profesionale' },
+                { id: 'conversation' as LearningGoal, label: 'Biseda të Përditshme', icon: MessageCircle, desc: 'Shprehje praktike & rrjedhshmëri' },
+                { id: 'living' as LearningGoal, label: 'Jetesë Jashtë Shtetit', icon: Globe2, desc: 'Integrim shoqëror & shërbime' },
+                { id: 'exam' as LearningGoal, label: 'Shkollë & Provime', icon: GraduationCap, desc: 'Gramatikë & teste ndërkombëtare' }
+              ].map((g) => {
+                const isSelected = (learningGoal || 'conversation') === g.id;
+                const Icon = g.icon;
+                return (
+                  <button
+                    key={g.id}
+                    type="button"
+                    onClick={() => {
+                      setLearningGoal(g.id);
+                      showToast(`Qëllimi u ndryshua: ${g.label}`, 'success', 'Personalizimi');
+                    }}
+                    className={`w-full p-3 rounded-2xl border text-left transition-all flex items-center justify-between gap-3 cursor-pointer ${
+                      isSelected 
+                        ? 'border-indigo-600 bg-indigo-50/70 shadow-sm ring-2 ring-indigo-600/20' 
+                        : 'border-gray-200 hover:border-gray-300 bg-gray-50/50'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className={`p-2 rounded-xl ${isSelected ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-600'}`}>
+                        <Icon className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <h4 className="font-bold text-gray-900 text-xs">{g.label}</h4>
+                        <p className="text-[10px] text-gray-500">{g.desc}</p>
+                      </div>
+                    </div>
+                    {isSelected && (
+                      <div className="w-5 h-5 rounded-full bg-indigo-600 text-white flex items-center justify-center shrink-0">
+                        <Check className="w-3 h-3 stroke-[3]" />
+                      </div>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Target Selector */}
+          <div className="space-y-2 pt-2 border-t border-gray-50 text-left">
+            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Synimi Ditor i Kohës / Fjalëve</span>
+            <div className="grid grid-cols-3 gap-2">
+              {[
+                { min: 5, words: 5, label: '5 min' },
+                { min: 10, words: 10, label: '10 min' },
+                { min: 15, words: 15, label: '15 min' }
+              ].map((t) => {
+                const isSelected = (dailyTarget || 10) === t.min;
+                return (
+                  <button
+                    key={t.min}
+                    type="button"
+                    onClick={() => {
+                      setDailyTarget(t.min);
+                      showToast(`Synimi ditor: ${t.min} min (${t.words} fjalë)`, 'success', 'Synimi Ditor');
+                    }}
+                    className={`py-2.5 px-2 rounded-2xl border text-center font-extrabold text-xs transition-all cursor-pointer ${
+                      isSelected 
+                        ? 'border-indigo-600 bg-indigo-600 text-white shadow-sm' 
+                        : 'border-gray-200 text-gray-700 bg-gray-50/50 hover:bg-gray-100'
+                    }`}
+                  >
+                    <div>{t.label} / ditë</div>
+                    <div className={`text-[10px] font-normal ${isSelected ? 'text-indigo-100' : 'text-gray-400'}`}>
+                      {t.words} fjalë
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* NOTIFICATIONS & SPNotification / SRS RE-ENGAGEMENT SETTINGS */}
+        <div className="bg-white p-6 rounded-[2rem] border border-gray-100 shadow-sm space-y-4 text-left">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${notificationsEnabled ? 'bg-indigo-50 text-indigo-600' : 'bg-gray-100 text-gray-400'}`}>
+                {notificationsEnabled ? <BellRing className="w-5 h-5" /> : <Bell className="w-5 h-5" />}
+              </div>
+              <div>
+                <h3 className="font-bold text-gray-900 text-sm">Kujtesa Ditore & Spaced Repetition</h3>
+                <p className="text-[10px] text-gray-400">Njoftime inteligjente për parandalimin e harresës</p>
+              </div>
+            </div>
+
+            {/* Toggle switch */}
+            <button
+              type="button"
+              onClick={async () => {
+                if (!notificationsEnabled) {
+                  const granted = await requestNotificationPermission();
+                  if (granted) {
+                    showToast("Njoftimet ditore u aktivizuan me sukses!", "success", "Njoftimet");
+                  } else {
+                    showToast("Leja për njoftime u refuzua nga shfletuesi.", "info", "Njoftimet");
+                  }
+                } else {
+                  setNotificationsEnabled(false);
+                  showToast("Njoftimet ditore u çaktivizuan.", "info", "Njoftimet");
+                }
+              }}
+              className={`w-12 h-6.5 rounded-full p-1 transition-colors cursor-pointer relative ${
+                notificationsEnabled ? 'bg-indigo-600' : 'bg-gray-200'
+              }`}
+            >
+              <div className={`w-4.5 h-4.5 rounded-full bg-white transition-transform ${
+                notificationsEnabled ? 'translate-x-5.5' : 'translate-x-0'
+              }`} />
+            </button>
+          </div>
+
+          <p className="text-xs text-gray-500 leading-relaxed font-medium">
+            Sistemi llogarit saktësisht kohën kur një fjalë po rrezikon të harrohet (Spaced Repetition) dhe ju dërgon një kujtesë miqësore në orarin e zgjedhur për të bërë një seancë të shpejtë 3-minutëshe.
+          </p>
+
+          {/* Time Picker and Test Notification */}
+          <div className="space-y-3 pt-2 border-t border-gray-50">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold text-gray-500 flex items-center gap-1.5">
+                <Clock className="w-3.5 h-3.5 text-indigo-500" />
+                Ora e preferuar e studimit
+              </span>
+              <input 
+                type="time"
+                value={notificationTime || '20:00'}
+                onChange={(e) => {
+                  setNotificationTime(e.target.value);
+                  showToast(`Ora e njoftimit u vendos në ${e.target.value}`, 'success', 'Orari i Studimit');
+                }}
+                className="bg-gray-50 border border-gray-200 rounded-xl px-3 py-1.5 text-xs font-bold text-gray-800 focus:outline-none focus:ring-2 focus:ring-indigo-100"
+              />
+            </div>
+
+            <div className="flex items-center justify-between pt-1">
+              <button
+                type="button"
+                onClick={async () => {
+                  await sendDueReviewNotification(true);
+                }}
+                className="px-4 py-2.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-extrabold rounded-xl transition-all flex items-center gap-1.5 cursor-pointer select-none active:scale-95"
+              >
+                <BellRing className="w-3.5 h-3.5" />
+                <span>Dërgo Njoftim Testues Tani</span>
+              </button>
+
+              <span className="text-[10px] text-gray-400 font-medium">
+                {notificationsEnabled ? '✓ Aktiv' : 'Jo aktiv'}
+              </span>
+            </div>
+          </div>
+        </div>
 
         {/* SYSTEM REFRESH BOX */}
         <div className="bg-white p-6 rounded-[2rem] border border-gray-100 shadow-sm space-y-4">

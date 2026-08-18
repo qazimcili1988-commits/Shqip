@@ -11,8 +11,9 @@ import { SettingsView } from './features/settings/SettingsView';
 import { motion, AnimatePresence } from 'motion/react';
 import { type Category } from './lib/db';
 import { sampleDictionary } from './assets/data/sample_dictionary';
-import { VolumeX, X, CheckCircle2, AlertCircle, Info } from 'lucide-react';
+import { VolumeX, X, CheckCircle2, AlertCircle, Info, Bell } from 'lucide-react';
 import { showToast } from './lib/utils';
+import { initNotificationDaemon } from './services/notificationService';
 
 export default function App() {
   const { hasCompletedOnboarding, updateStreak, isDataImported, currentDataVersion } = useAppStore();
@@ -25,6 +26,7 @@ export default function App() {
   useEffect(() => {
     if (hasCompletedOnboarding && !needsUpdate) {
       updateStreak();
+      initNotificationDaemon();
     }
   }, [hasCompletedOnboarding, updateStreak, needsUpdate]);
 
